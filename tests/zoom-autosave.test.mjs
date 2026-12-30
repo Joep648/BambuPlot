@@ -3,14 +3,14 @@
 //
 //   Run with:  node tests/zoom-autosave.test.mjs
 //
-// Functions are extracted straight out of bambuplot-v1.2.5.html (same
+// Functions are extracted straight out of bambuplot-v1.2.6.html (same
 // brace-matching extraction as the other test files).
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const HTML_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'bambuplot-v1.2.5.html');
+const HTML_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'bambuplot-v1.2.6.html');
 const html = readFileSync(HTML_PATH, 'utf8');
 
 /* ---------- extraction ---------- */

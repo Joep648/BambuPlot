@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const HTML_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'bambuplot-v1.2.5.html');
+const HTML_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'bambuplot-v1.2.6.html');
 const html = readFileSync(HTML_PATH, 'utf8');
 
 /* ---------- extraction (mirrors tool-offset.test.mjs) ---------- */
@@ -57,7 +57,7 @@ const FUNCS = [
   'strokesTravelLen', 'joinNearbyStrokes', 'orderStrokesForPlotting',
   'spiralConnectRings', 'cssIsDark', 'dotScribblePts', 'pathLen', 'connectConsecutiveStrokes',
   'toMachine', 'makeItemTransformer', 'isFinitePt', 'generateGCode',
-  'fmt', 'clamp', 'dist',
+  'fmt', 'clamp', 'dist', 'decimateStroke', 'simplifyPath',
 ].map(extractFunction).join('\n');
 
 const NOZZLE_TOL_DECL = (html.match(/const NOZZLE_TOL = [^;]+;/) || [])[0];
@@ -81,7 +81,7 @@ function makeApi(bedW, bedH, items = []){
       pen, setItems(list){ items = list; }, generateGCode,
       strokeBBoxCenter, isClosedPts, entryOrientedStroke, strokeEntryDist,
       strokesTravelLen, joinNearbyStrokes, orderStrokesForPlotting,
-      spiralConnectRings, cssIsDark, dotScribblePts, pathLen, connectConsecutiveStrokes,
+      spiralConnectRings, cssIsDark, dotScribblePts, pathLen, connectConsecutiveStrokes, decimateStroke,
     };
   `);
   return factory({bedW, bedH, items});
@@ -338,6 +338,45 @@ section('pen-down line connection (hatch fills without per-line lifts)');
   eq((gOff.text.match(/G1 Z0\.500/g) || []).length, 3, 'pen lowers per line when off');
   ok(html.includes('id="connectLinesCheck"'), 'connect-lines checkbox exists');
   ok(html.includes('id="connectEpsMm"'), 'bridge distance select exists');
+}
+
+section('stroke decimation (dense points become smooth continuous lines)');
+{
+  const api = makeApi(256, 256);
+  // Dense semicircle: 201 points, ~0.31mm apart along the arc... actually
+  // r=20 semicircle length ~62.8mm / 200 ≈ 0.31mm — use r=20 with 800 steps
+  // (~0.08mm apart) to simulate Catmull-Rom/arc oversampling.
+  const dense = [];
+  for(let i=0;i<=800;i++){
+    const a = Math.PI*i/800;
+    dense.push(P(100+20*Math.cos(a), 100+20*Math.sin(a)));
+  }
+  const out = api.decimateStroke(dense);
+  ok(out.length < dense.length/4, `dense arc decimated (${dense.length} -> ${out.length} points)`);
+  eq(out[0].x, dense[0].x, 'start point preserved');
+  eq(out[0].y, dense[0].y, 'start point preserved (y)');
+  const lastOut = out[out.length-1], lastIn = dense[dense.length-1];
+  eq(lastOut.x, lastIn.x, 'end point preserved');
+  eq(lastOut.y, lastIn.y, 'end point preserved (y)');
+  let minInterior = Infinity;
+  for(let i=1;i<out.length-1;i++){
+    minInterior = Math.min(minInterior, Math.hypot(out[i].x-out[i-1].x, out[i].y-out[i-1].y));
+  }
+  ok(minInterior >= 0.3 - 1e-9, `interior segments >= 0.3mm (min ${minInterior.toFixed(3)})`);
+  // Straight two-point and already-sparse strokes pass through unchanged.
+  eq(api.decimateStroke([P(0,0), P(50,0)]).length, 2, 'two-point stroke unchanged');
+  const sparse = [P(0,0), P(10,5), P(20,0)];
+  eq(api.decimateStroke(sparse).length, 3, 'sparse corner stroke unchanged');
+
+  // Integration: a dense-arc item generates far fewer G1 moves, endpoints intact.
+  const item = {
+    label:'Text: Arc', visible:true, unitW:256, unitH:256, width:256, height:256,
+    rotation:0, x:0, y:0, paths:[dense],
+  };
+  const g = makeApi(256, 256, [item]).generateGCode();
+  const moves = (g.text.match(/G1 X/g) || []).length;
+  ok(moves < dense.length/4 && moves >= 5, `dense arc emits ${moves} moves (was ${dense.length-1} points)`);
+  ok(g.text.includes('G0 X120.000 Y156.000'), 'first move still lands on the original start point');
 }
 
 section('SVG ink classification (KiCad copper blue counts as ink)');
