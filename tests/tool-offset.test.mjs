@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const HTML_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'bambuplot-v1.1.0.html');
+const HTML_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'bambuplot-v1.2.6.html');
 const html = readFileSync(HTML_PATH, 'utf8');
 
 /* ---------- extraction ---------- */
@@ -56,7 +56,7 @@ function extractFunction(name){
 const FUNCS = [
   'toMachine', 'penReachRect', 'readToolOffset', 'validateNozzleReach',
   'makeItemTransformer', 'isFinitePt', 'pvMachineToCanvasMm',
-  'generateGCode', 'fmt', 'clamp', 'dist',
+  'generateGCode', 'fmt', 'clamp', 'dist', 'dotScribblePts', 'pathLen', 'connectConsecutiveStrokes', 'decimateStroke', 'simplifyPath',
 ].map(extractFunction).join('\n');
 
 const NOZZLE_TOL_DECL = (html.match(/const NOZZLE_TOL = [^;]+;/) || [])[0];
